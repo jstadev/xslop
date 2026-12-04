@@ -23,6 +23,13 @@ export interface AppConfig {
   stores: StoreUrls;
   /** Optional variables with a bad value. The app runs without them and logs one warning for each at start. */
   ignored: string[];
+  /** The treg API of the hub for the reply scan (TREG_API_URL, TREG_API_KEY), or null: the scan route answers 503. */
+  treg: TregConfig | null;
+}
+
+export interface TregConfig {
+  url: string;
+  key: string;
 }
 
 export interface StoreUrls {
@@ -72,6 +79,23 @@ function loadStores(env: Env): { stores: StoreUrls; ignored: string[] } {
   return { stores, ignored };
 }
 
+/**
+ * Both variables or neither. The URL is https, or http on the loopback host where `treg serve` listens.
+ * A bad value stops the process with the name of the variable, never its value.
+ */
+export function loadTreg(env: Env = process.env): TregConfig | null {
+  const url = env.TREG_API_URL;
+  const key = env.TREG_API_KEY;
+  if (!url && !key) return null;
+  const parsed = url ? URL.parse(url) : null;
+  const local = parsed?.protocol === 'http:' && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost');
+  if (!parsed || (parsed.protocol !== 'https:' && !local) || parsed.search || parsed.hash || parsed.username || parsed.password) {
+    throw new EnvError('TREG_API_URL must be an https URL, or http on 127.0.0.1 or localhost, with no query');
+  }
+  if (!key || !/^[\x21-\x7e]{16,512}$/.test(key)) throw new EnvError('TREG_API_KEY must be 16 to 512 printable characters with no space');
+  return { url: parsed.href.replace(/\/$/, ''), key };
+}
+
 export function loadAppConfig(env: Env = process.env): AppConfig {
   const powBits = Number(env.XSLOP_POW_BITS ?? '18');
   if (!Number.isInteger(powBits) || powBits < 8 || powBits > 22) throw new EnvError('XSLOP_POW_BITS must be an integer 8..22 (the extension refuses more than 22)');
@@ -108,5 +132,6 @@ export function loadAppConfig(env: Env = process.env): AppConfig {
     configFile: extensionConfigFile,
     admin,
     ...loadStores(env),
+    treg: loadTreg(env),
   };
 }

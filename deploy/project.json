@@ -38,7 +38,7 @@
   "staging": {
    "domains": ["xslop.koglabs.com"],
    "port": 13995,
-   "env": ["/etc/xslop/staging.env"],
+   "env": ["/etc/xslop/staging.env", "/etc/xslop/treg-api.env"],
    "data": ["/srv/apps/xslop/data/staging"]
   }
  },

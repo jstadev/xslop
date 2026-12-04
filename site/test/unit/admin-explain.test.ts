@@ -314,6 +314,8 @@ describe('activity sentences', () => {
     assert.equal(admin('unban', ID), 'You unbanned install 0f8fad5b.');
     assert.equal(admin('accept', ID, { handle: 'xs_g', list: { version: 121 } }), 'You accepted the appeal for @xs_g. The list went to version 121.');
     assert.equal(admin('reject', ID, { handle: 'xs_g' }), 'You rejected the appeal for @xs_g.');
+    assert.equal(admin('scan', '1900000000000000000', { postId: '1900000000000000000', replies: 30, judged: 20, kept: 3 }), 'You scanned the replies under post 1900000000000000000: 3 new suggestions.');
+    assert.equal(admin('dismiss', 'xs_h', { id: '7', handle: 'xs_h' }), 'You dismissed the suggestion for @xs_h.');
   });
 
   test('status, identity, standing, list, appeal, run, vote and install items', () => {

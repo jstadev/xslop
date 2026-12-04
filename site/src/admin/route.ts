@@ -19,6 +19,7 @@ export type Route =
   | { view: 'activity'; kinds: ActivityKind[]; subject: string | null }
   | { view: 'lists' }
   | { view: 'jobs' }
+  | { view: 'suggestions' }
   | { view: 'help'; term: TermKey | null }
   | { view: 'bad'; message: string };
 
@@ -102,6 +103,7 @@ export function parseRoute(hash: string): { route: Route; redirect?: string } {
     case 'installs':
     case 'lists':
     case 'jobs':
+    case 'suggestions':
       return arg === undefined ? { route: { view: name } } : { route: { view: 'bad', message: 'This address has too many parts. Pick a section in the menu.' } };
     default:
       return { route: { view: 'bad', message: 'The console has no page at this address. Pick a section in the menu.' } };

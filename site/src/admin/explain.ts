@@ -401,6 +401,12 @@ function adminSentence(item: Activity): Seg[] {
       const who: Seg[] = isHandleLike(h) ? [' for ', handle(h)] : [];
       return [`You ${action === 'accept' ? 'accepted' : 'rejected'} the appeal`, ...who, '.', ...listed];
     }
+    case 'scan': {
+      const kept = num(after, 'kept');
+      return [`You scanned the replies under post ${item.subject ?? 'unknown'}${kept === null ? '' : `: ${plural(kept, 'new suggestion')}`}.`];
+    }
+    case 'dismiss':
+      return ['You dismissed the suggestion for ', target, '.'];
     default:
       return [`You ran ${action || 'an action'} on `, target, '.'];
   }

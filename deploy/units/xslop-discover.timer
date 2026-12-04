@@ -1,0 +1,11 @@
+[Unit]
+Description=xslop reply scan once a day ({{CHANNEL}})
+
+[Timer]
+OnCalendar=*-*-* 06:30:00
+RandomizedDelaySec=15min
+Persistent=true
+Unit={{UNIT}}.service
+
+[Install]
+WantedBy=timers.target

@@ -204,6 +204,8 @@ export function createLimits() {
     admin: new TokenBucket(300, MIN),
     // Not in the spec table. Changes only: a stolen session cannot rewrite the list in one burst.
     adminWrite: new TokenBucket(30, MIN),
+    // Reply scans of the admin (SPEC 16), under one key: each scan costs two paid treg calls.
+    adminScans: new TokenBucket(20, 24 * HOUR),
     static: new TokenBucket(1200, MIN),
   };
 }

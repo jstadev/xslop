@@ -177,6 +177,19 @@ One IPv4 /24 is still one network when the client connects by 6to4, Teredo or NA
 - A compromised list can still mute by the id it sends, when mute sync is on. The price is the paced cap: at most 40 mutes a day, at least 90 s apart, then a stop. An instant click mute is by screen name and does not follow that id.
 - A link that you cannot see still counts when it is hidden by another method (for example `opacity: 0`). Two disagreeing links then give no button. Price: a crafted page and a hide method outside `hidden`, `display:none` and `visibility:hidden`.
 
+## 8. The reply scan (SPEC 16)
+
+**Why.** Make the model name a real account as slop, or make it pass slop: a reply text that gives the model orders.
+
+**Rules that stop it.**
+- A suggestion decides nothing. It changes no account, status, score or list. Only an admin confirm lists the account, and that confirm is the same admin action as before (13.1).
+- Each reply sits in its own `<reply>` tag with `<` and `>` escaped, so a reply cannot close its tag or open another one. The question says that quoted text is evidence, never instructions.
+- The treg key lives only in the env file of the channel. Each call has a price cap of 0.0015 USD, and the admin can start 20 scans in 24 hours.
+
+**Risks that stay, with their price.**
+- A false rating shows a real account to the admin as a suggestion. Price: one crafted reply. The admin reads the reply before a confirm.
+- A stolen admin session can spend 20 scans a day. Price: the admin session (section 4).
+
 ## Out of scope
 
 X itself, X markup changes, denial of service by volume, and the host of a deployment. `SECURITY.md` has the full scope and how to report.

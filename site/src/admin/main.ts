@@ -21,6 +21,7 @@ import { installs } from './views/installs.ts';
 import { jobs } from './views/jobs.ts';
 import { lists } from './views/lists.ts';
 import { review } from './views/review.ts';
+import { suggestions } from './views/suggestions.ts';
 
 const loginView = req('#login-view');
 const appView = req('#app-view');
@@ -173,7 +174,7 @@ onOverview(updateCounts);
 // Routing: the hash is the only source of the view.
 
 type Views = { [V in Route['view']]: (route: Extract<Route, { view: V }>, ctx: Ctx) => Promise<Node[]> };
-const VIEWS: Omit<Views, 'bad'> = { home, review, appeals, accounts, account, installs, install, activity, lists, jobs, help };
+const VIEWS: Omit<Views, 'bad'> = { home, review, appeals, accounts, account, installs, install, activity, lists, jobs, suggestions, help };
 
 const TITLE: Record<Route['view'], string> = {
   home: 'Home',
@@ -186,6 +187,7 @@ const TITLE: Record<Route['view'], string> = {
   activity: 'Activity',
   lists: 'Lists',
   jobs: 'Jobs',
+  suggestions: 'Suggestions',
   help: 'Help',
   bad: 'Not found',
 };

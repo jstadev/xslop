@@ -26,6 +26,7 @@ export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
     admin: null,
     stores: { chromeStoreUrl: null, firefoxUrl: null },
     ignored: [],
+    treg: null,
     ...over,
   };
 }

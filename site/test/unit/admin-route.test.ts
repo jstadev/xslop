@@ -24,6 +24,8 @@ test('every view of 14.3 has its hash', () => {
   assert.deepEqual(parseRoute(`#activity?kinds=admin&subject=${ID}`).route, { view: 'activity', kinds: ['admin'], subject: ID });
   assert.deepEqual(parseRoute('#lists').route, { view: 'lists' });
   assert.deepEqual(parseRoute('#jobs').route, { view: 'jobs' });
+  assert.deepEqual(parseRoute('#suggestions').route, { view: 'suggestions' });
+  assert.equal(parseRoute('#suggestions/1').route.view, 'bad');
   assert.deepEqual(parseRoute('#help').route, { view: 'help', term: null });
   assert.deepEqual(parseRoute('#help/gate-standing').route, { view: 'help', term: 'gate-standing' });
 });

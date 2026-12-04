@@ -20,7 +20,7 @@ export function pgliteDb(p: PGlite): Db {
 type Backend = 'pglite' | 'postgres';
 export const BACKENDS: Backend[] = process.env.TEST_DATABASE_URL ? ['pglite', 'postgres'] : ['pglite'];
 
-const TABLES = ['events', 'job_runs', 'jobs', 'used_challenges', 'admin_log', 'admin_sessions', 'appeals', 'list_snapshots', 'sightings', 'votes', 'cleared_votes', 'evidence', 'profiles', 'accounts', 'installs', 'standing_spent'];
+const TABLES = ['suggestions', 'scans', 'events', 'job_runs', 'jobs', 'used_challenges', 'admin_log', 'admin_sessions', 'appeals', 'list_snapshots', 'sightings', 'votes', 'cleared_votes', 'evidence', 'profiles', 'accounts', 'installs', 'standing_spent'];
 /** Trigger functions of the migrations. A table drop does not remove them, so the next migrate would fail. */
 const FUNCTIONS = ['xslop_move_first_public', 'xslop_keep_standing_spent'];
 const TEST_LOCK = 0x7a51ffff;

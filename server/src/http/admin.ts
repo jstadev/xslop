@@ -14,6 +14,8 @@ import {
   FLAG_MIN_NETWORKS, FLAG_SHARE_BOUND, MAX_AUTO_CONFIRMS_PER_DAY, MAX_AUTO_FLAGS_PER_DAY, NETWORK_DAILY_VOTES, PROTECTED_MIN_FOLLOWERS, SEED_DISPUTE_MIN_NETWORKS,
   STANDING_MIN_AGE_DAYS, STANDING_MIN_GOOD_MARKS, STANDING_MIN_REPUTATION, STRIKE_MAX_CROWD, STRIKE_WINDOW_DAYS,
 } from '../scoring/index.js';
+import { POST_ID_RE, scanPost } from '../jobs/discover.js';
+import { TregError } from '../lib/treg.js';
 import { ACTIVITY_KINDS, DEFAULT_KINDS, listVersion, networkOf, parseCursor, readActivity, SUBJECT_RE, subjectOf, type ActivityKind } from './activity.js';
 import { evidenceOf } from './public.js';
 
@@ -32,6 +34,8 @@ const MAX_PASSWORD_CHECKS = 2;
 const CODE_FAILURES_KEY = 'all';
 /** The one key of the adminLoginGlobal bucket. */
 const LOGIN_GLOBAL_KEY = 'all';
+/** The one key of the adminScans bucket. */
+const SCANS_KEY = 'all';
 /** A listed account with this many "not slop" networks without standing goes to the disputed queue. */
 const DISSENT_REVIEW_MIN = 3;
 
@@ -971,6 +975,65 @@ export function registerAdmin(app: FastifyInstance, ctx: Ctx): void {
         })),
         last: last === null ? null : { lastRunAt: iso(j?.last_run_at ?? null), lastOkAt: iso(j?.last_ok_at ?? null), detail: j?.detail ?? null },
       };
+    },
+  );
+
+  // The reply scan (SPEC 16). A suggestion decides nothing: Confirm in the console sends POST /api/admin/accounts/:handle.
+  // An account that has a status or an admin decision drops out of the open suggestions.
+  app.get('/api/admin/suggestions', { ...guarded, schema: { querystring: { type: 'object', additionalProperties: false, properties: { limit: limitTo200 } } } }, async (req) => {
+    const { rows } = await ctx.db.query<{ id: number; handle: string; x_user_id: string | null; post_id: string; parent_id: string; text: string; probability: number; scanned_at: Date }>(
+      `select s.id, s.handle, s.x_user_id, s.post_id, s.parent_id, s.text, s.probability, s.scanned_at from suggestions s
+       where s.dismissed_at is null
+         and not exists (select 1 from accounts a where a.handle = s.handle and (a.status in ('confirmed', 'flagged', 'cleared') or a.override is not null))
+       order by s.probability desc, s.id limit $1`,
+      [Number((req.query as { limit?: string }).limit ?? 100)],
+    );
+    return {
+      suggestions: rows.map((r) => ({
+        id: String(r.id),
+        handle: r.handle,
+        xUserId: r.x_user_id,
+        postId: r.post_id,
+        parentId: r.parent_id,
+        text: r.text,
+        probability: Math.round(r.probability * 100) / 100,
+        scannedAt: r.scanned_at.toISOString(),
+      })),
+    };
+  });
+
+  app.post(
+    '/api/admin/suggestions/scan',
+    { ...guarded, schema: { body: { type: 'object', additionalProperties: false, required: ['postId'], properties: { postId: { type: 'string', pattern: POST_ID_RE.source } } } } },
+    async (req, reply) => {
+      const treg = ctx.config.treg;
+      if (!treg) return sendError(reply, 503, 'treg_off', 'The reply scan is not configured on this server.');
+      const t = L.adminScans.take(SCANS_KEY, ctx.now());
+      if (!t.ok) return sendRateLimited(reply, t.retryAfterSec);
+      const { postId } = req.body as { postId: string };
+      let result: Awaited<ReturnType<typeof scanPost>>;
+      try {
+        result = await scanPost(ctx.db, postId, { treg });
+      } catch (err) {
+        if (!(err instanceof TregError)) throw err;
+        req.log.warn({ status: err.status, message: err.message }, 'reply scan failed');
+        return sendError(reply, 502, 'treg_failed', 'The scan service did not answer as expected. Nothing is stored. Try again later.');
+      }
+      return change(req, 'scan', postId, async () => ({ before: null, result }));
+    },
+  );
+
+  app.post(
+    '/api/admin/suggestions/:id/dismiss',
+    { ...guarded, schema: { params: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', pattern: '^[1-9][0-9]{0,17}$' } } } } },
+    async (req) => {
+      const id = (req.params as { id: string }).id;
+      const { rows } = await ctx.db.query<{ handle: string }>('select handle from suggestions where id = $1', [id]);
+      if (!rows[0]) throw new HttpError(404, 'not_found', 'No suggestion has this id.');
+      return change(req, 'dismiss', rows[0].handle, async (q) => {
+        const { rows: done } = await q.query<{ dismissed_at: Date }>('update suggestions set dismissed_at = coalesce(dismissed_at, now()) where id = $1 returning dismissed_at', [id]);
+        return { before: { suggestion: { id } }, result: { id, handle: rows[0]!.handle, dismissedAt: done[0]!.dismissed_at.toISOString() } };
+      });
     },
   );
 

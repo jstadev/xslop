@@ -550,6 +550,7 @@ your phone hides them too.
 `XSLOP_SITE_ORIGIN` (default `https://x-slop.com`), `XSLOP_STATIC_ROOT`
 (default: the release root, so `site/dist` and `extension/dist` resolve),
 `XSLOP_CHROME_STORE_URL` and `XSLOP_FIREFOX_STORE_URL` (optional, section 5.7),
+`TREG_API_URL` and `TREG_API_KEY` (optional, both or neither, section 16),
 `TEST_DATABASE_URL` (tests only). Names go in `.env.example` with no values.
 
 ## 10. Release
@@ -1178,3 +1179,20 @@ Goal: the maintainer reads the state of the whole system and the reason for each
 - **Standing after a penalty**. In the run that applies a penalty, the penalized install has no standing, and standing for the run counts only the good marks of counted votes. If standing changes, the engine counts once more.
 - **Strike majority** (13.5). When any row of a network in `cleared_votes` had standing, only those rows make the majority of that network. A not-slop row without standing does not cancel a slop row with standing. The strike has standing when a slop row had standing.
 - **Admin action during a run**. Inside the write transaction the score job reads the clear and confirm stamp again (`cleared_votes` count and max `cleared_at`; confirm and clear override counts, max `override_at` and max `cleared_at` of accounts). If the stamp changed, the job loads and computes again before it writes. It does not overwrite an `override` that an admin set during the run.
+
+## 16. Reply scan: suggestions for the admin (2026-12-04, migration `008_suggestions.sql`, additive only)
+
+Goal: you find AI reply slop that no vote named yet. A scan reads the replies under one X post through the treg API of the hub, and a small model rates each reply. The result is a list of suggestions in the console. A suggestion changes no account, no status, no score and no list (13.1). Only the admin actions of 5.6 decide.
+
+- **Calls** (`server/src/lib/treg.ts`): `POST <TREG_API_URL>/call` with `Authorization: Bearer <TREG_API_KEY>`, JSON, no redirect, 30 s timeout, 2 MB cap, strict parse. A non-2xx answer, an `error`, a `status` that is not 2xx or no `output` is a failure. The key is in no error text and no log line.
+  1. tool `treg.x.post.comments`, params `{"tweet_id"}`, case `x-replies`, `max_usd` 0.0015. A reply needs a string id of digits, a valid handle and text. Leading `@names` are removed and the text is cut to 280 characters. The X id of the author is read when the answer has one.
+  2. tool `openrouter.ai-judge.decide`, case `jev-sort`, `max_usd` 0.0015, model `typesafe/jev-1.14`: one call for at most 20 replies. Each reply sits in `<reply id="rN">` with `&`, `<` and `>` escaped, and gets one `noul` question. The probability is `answers.rN.noul` when it is a number in 0..1.
+- Replies of a handle with status `confirmed`, `flagged` or `cleared`, or with an override, and replies already stored, go to no model and are not stored. The insert checks the account again.
+- **Data**: `suggestions(id bigserial, handle, x_user_id, post_id unique, parent_id, text, probability, scanned_at, dismissed_at)`: only probability 0.7 or more. `scans(post_id pk, scanned_at, replies, kept)`: the last scan of each parent post. No install id. A failed call stores nothing.
+- **Admin API** (session guard, CSRF and Origin on writes, `additionalProperties:false`):
+  - `GET /api/admin/suggestions?limit=<1..200, default 100>` → `{"suggestions":[{"id","handle","xUserId","postId","parentId","text","probability","scannedAt"}]}`: open suggestions (not dismissed, account without a status or a decision), highest probability first. This route is the one admin answer that holds a post text: the public text of a reply that the server read from X.
+  - `POST /api/admin/suggestions/scan {"postId": 5 to 25 digits}` → `{"postId","replies","judged","kept"}`. 503 `treg_off` without the treg variables, 502 `treg_failed` on a failed call, 429 after 20 scans in 24 hours (`adminScans`, one key, in memory). An admin log row `scan` with the answer.
+  - `POST /api/admin/suggestions/:id/dismiss` → `{"id","handle","dismissedAt"}`, 404 `not_found`. An admin log row `dismiss` on the handle.
+  - Confirm uses `POST /api/admin/accounts/:handle {"action":"confirm"}`. That route creates the account row.
+- **Job** (`server/dist/jobs/discover.js [postId...]`, unit `xslop-discover`, daily timer, not in `runtime.timers`): with ids it scans them. Without ids it scans at most 5 parent posts of sightings of listed accounts of the last 24 hours, most sightings first, not scanned in the last 7 days.
+- **Console** (`#suggestions`): a post id or post link field with Scan, and a table: handle (link to X), reply text with a link to the post, probability, time, Confirm and Dismiss (two clicks each).

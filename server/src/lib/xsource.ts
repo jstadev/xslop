@@ -143,7 +143,7 @@ function parseFxPost(data: unknown, wanted: string): XPost | Miss {
 }
 
 /** Reads at most `maxBytes` of the body; returns null above the limit and stops reading at once. */
-async function readCapped(res: Response, maxBytes: number): Promise<Buffer | null> {
+export async function readCapped(res: Response, maxBytes: number): Promise<Buffer | null> {
   if (!res.body) return null;
   if (Number(res.headers.get('content-length') ?? 0) > maxBytes) {
     await res.body.cancel();
